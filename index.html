@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Contract Counter dApp</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            transition: transform 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+        }
+
+        h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.5em;
+        }
+
+        .count-value {
+            font-size: 3em;
+            font-weight: bold;
+            color: #764ba2;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1em;
+            margin: 8px;
+            transition: all 0.3s ease;
+            font-weight: bold;
+        }
+
+        button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        #status {
+            color: #28a745;
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+
+        #accountInfo {
+            color: #666;
+            font-size: 0.9em;
+            word-break: break-all;
+        }
+
+        p {
+            color: #333;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Smart Contract Counter dApp</h1>
+        
+        <div class="card">
+            <h2>Current Count</h2>
+            <p id="countDisplay" class="count-value">0</p>
+            <button onclick="getCount()">Refresh Count</button>
+        </div>
+
+        <div class="card">
+            <h2>Actions</h2>
+            <button onclick="increment()">Increment</button>
+            <button onclick="decrement()">Decrement</button>
+            <button onclick="reset()">Reset</button>
+        </div>
+
+        <div class="card">
+            <h2>Status</h2>
+            <p id="status">Not connected</p>
+            <p id="accountInfo"></p>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/web3@1.10.0/dist/web3.min.js"></script>
+    <script>
+        let contract;
+        let web3;
+        let userAccount;
+
+        async function initWeb3() {
+            try {
+                web3 = new Web3(new Web3.providers.HttpProvider("http://localhost:8545"));
+                
+                const isConnected = await web3.eth.net.isListening();
+                if (!isConnected) {
+                    document.getElementById("status").innerText = "Cannot reach Ganache on port 8545";
+                    return;
+                }
+                
+                const accounts = await web3.eth.getAccounts();
+                if (accounts.length === 0) {
+                    document.getElementById("status").innerText = "No accounts found in Ganache";
+                    return;
+                }
+                
+                userAccount = accounts[0];
+                
+                const contractABI = [
+                    {
+                        "inputs": [],
+                        "name": "count",
+                        "outputs": [{"internalType": "uint256", "name": "", "type": "uint256"}],
+                        "stateMutability": "view",
+                        "type": "function"
+                    },
+                    {
+                        "inputs": [],
+                        "name": "decrement",
+                        "outputs": [],
+                        "stateMutability": "nonpayable",
+                        "type": "function"
+                    },
+                    {
+                        "inputs": [],
+                        "name": "getCount",
+                        "outputs": [{"internalType": "uint256", "name": "", "type": "uint256"}],
+                        "stateMutability": "view",
+                        "type": "function"
+                    },
+                    {
+                        "inputs": [],
+                        "name": "increment",
+                        "outputs": [],
+                        "stateMutability": "nonpayable",
+                        "type": "function"
+                    },
+                    {
+                        "inputs": [],
+                        "name": "reset",
+                        "outputs": [],
+                        "stateMutability": "nonpayable",
+                        "type": "function"
+                    }
+                ];
+                
+                const contractAddress = "0x1234567890123456789012345678901234567890";
+                
+                contract = new web3.eth.Contract(contractABI, contractAddress);
+                
+                document.getElementById("status").innerText = "✓ Connected";
+                document.getElementById("accountInfo").innerText = "Account: " + userAccount;
+                
+                getCount();
+            } catch (error) {
+                console.error("Error:", error);
+                document.getElementById("status").innerText = "Error: " + error.message;
+            }
+        }
+
+        async function getCount() {
+            try {
+                const count = await contract.methods.getCount().call();
+                document.getElementById("countDisplay").innerText = count;
+            } catch (error) {
+                console.error("Error:", error);
+                alert("Error reading count: " + error.message);
+            }
+        }
+
+        async function increment() {
+            try {
+                await contract.methods.increment().send({ from: userAccount });
+                await getCount();
+                alert("Incremented successfully!");
+            } catch (error) {
+                console.error("Error:", error);
+                alert("Error: " + error.message);
+            }
+        }
+
+        async function decrement() {
+            try {
+                await contract.methods.decrement().send({ from: userAccount });
+                await getCount();
+                alert("Decremented successfully!");
+            } catch (error) {
+                console.error("Error:", error);
+                alert("Error: " + error.message);
+            }
+        }
+
+        async function reset() {
+            try {
+                await contract.methods.reset().send({ from: userAccount });
+                await getCount();
+                alert("Reset successfully!");
+            } catch (error) {
+                console.error("Error:", error);
+                alert("Error: " + error.message);
+            }
+        }
+
+        window.addEventListener('load', initWeb3);
+    </script>
+</body>
+</html>
